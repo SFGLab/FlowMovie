@@ -135,7 +135,7 @@ def get_traj_metacell_ids_cubic(stat_file_path, cellid_1, cellid_2, cellid_3, n=
         cellids = [x for _, x in sorted(zip(distances, cellid_list))][:m]
         metacell_ids31.append(cellids)
         
-    return metacell_ids12, metacell_ids23, metacell_ids31, centers12, centers23, centers31
+    return metacell_ids12, metacell_ids23, metacell_ids31, centers12, centers23, centers31, csX, csY
 
 
 def get_traj_aspect_ratio(points: list) -> bool:
@@ -159,20 +159,20 @@ def get_traj_aspect_ratio(points: list) -> bool:
     return aspect_ratio
 
 
-def plot_metacells(stat_file_path, metacell_ids, save_path=None):
+def plot_metacells(stat_file_path, metacell_ids, csX, csY, save_path=None):
     """
     Visualisation function for ready metacell_ids form get_traj_metacell_ids() function.
     """
     df = load_stat_file(stat_file_path)
-    df['traj_metacell'] = 'Rest'
+    df['traj_metacell'] = 'Other cells'
 
     for i, group_ids in enumerate(metacell_ids):
-        df.loc[df['cellid'].isin(group_ids), 'traj_metacell'] = f'Group {i+1}'
+        df.loc[df['cellid'].isin(group_ids), 'traj_metacell'] = f'Metacell {i+1}'
 
     unique_groups = [g for g in df['traj_metacell'].unique() if g != 'Rest']
     colors = sns.color_palette("husl", len(unique_groups))
     palette = {group: color for group, color in zip(unique_groups, colors)}
-    palette['Rest'] = "#6E6D6D"
+    palette['Other cells'] = "#6E6D6D"
 
     plt.figure(figsize=(10, 7))
     sns.scatterplot(
@@ -186,6 +186,7 @@ def plot_metacells(stat_file_path, metacell_ids, save_path=None):
         edgecolor='w'
     )
 
+    plt.plot([csX(t) for t in np.linspace(0, 3, 100)], [csY(t) for t in np.linspace(0, 3, 100)])
     plt.title('2D PCA projection with grouped metacells')
     plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
     plt.tight_layout()
@@ -267,7 +268,7 @@ def prepare_CM_input(output_path, contact_file_path, stat_file_path, n_traj, n=2
             cellid_1 = np.random.choice(ids_G1)
             cellid_2 = np.random.choice(ids_S)
             cellid_3 = np.random.choice(ids_G2)
-            metacells_ids12, metacells_ids23, metacells_ids31, centers12, centers23, centers31 = \
+            metacells_ids12, metacells_ids23, metacells_ids31, centers12, centers23, centers31, csX, csY = \
                 get_traj_metacell_ids_cubic(stat_file_path, cellid_1, cellid_2, cellid_3, n, m)
             temp = centers12[:-1] + centers23[:-1] + centers31[:-1]
             ar = get_traj_aspect_ratio(temp)
@@ -275,6 +276,10 @@ def prepare_CM_input(output_path, contact_file_path, stat_file_path, n_traj, n=2
                 raise Exception(f"Could not find trajectory with aspect ratio larger than min_traj_ratio={min_traj_ratio}!")
             ar_counter += 1
 
+        # plot_metacells(stat_file_path, 
+        #                metacell_ids=metacells_ids12[:-1]+metacells_ids23[:-1]+metacells_ids31[:-1],
+        #                csX=csX, csY=csY, save_path=f"../../results/figure_spline_{i}.png")
+                    
         # G1 -> S
         prepare_CM_input_trajectory(metacells_ids12, \
                                     os.path.join(output_path, 'G1_to_S', f'trajectory_{str(i).zfill(traj_order)}'), \
